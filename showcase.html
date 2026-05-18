@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AI Comic Book — Curriculum-to-Comic Agent</title>
+<style>
+  :root {
+    --bg: #0e0a1a; --panel:#161024; --ink:#f5f1ff; --muted:#a89fc4;
+    --accent:#ffd166; --accent2:#ef476f; --line:#2a2140;
+  }
+  * { box-sizing: border-box; }
+  html,body { margin:0; background: var(--bg); color: var(--ink);
+    font-family: ui-sans-serif, -apple-system, "Inter", system-ui, sans-serif; }
+  a { color: var(--accent); }
+
+  .nav { position: sticky; top:0; backdrop-filter: blur(10px);
+    background: rgba(14,10,26,.78); border-bottom:1px solid var(--line); z-index:20; }
+  .nav-inner { max-width: 1180px; margin:0 auto; padding: 14px 24px;
+    display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  .brand { font-weight: 800; letter-spacing:.5px;
+    background: linear-gradient(90deg,#ffd166,#ef476f);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .nav a { text-decoration:none; color: var(--muted); font-size: 14px; }
+  .nav a:hover { color: var(--ink); }
+
+  .hero { max-width: 1180px; margin: 0 auto; padding: 64px 24px 24px; }
+  .eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: 3px;
+    font-size: 12px; font-weight: 700; }
+  .hero h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.05; margin: 12px 0 18px;
+    font-weight: 800; }
+  .hero h1 em { font-style: normal;
+    background: linear-gradient(90deg,#ffd166,#ef476f);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero p.lede { color: var(--muted); font-size: 18px; max-width: 760px; line-height: 1.55; }
+  .pill-row { display:flex; gap:10px; flex-wrap:wrap; margin-top: 22px; }
+  .pill { font-size:12px; padding:6px 12px; border:1px solid var(--line);
+    border-radius:999px; color: var(--muted); }
+  .pill strong { color: var(--ink); }
+
+  .stats { display:grid; grid-template-columns: repeat(4, minmax(0,1fr));
+    gap:14px; margin-top: 28px; }
+  .stat { background: var(--panel); border:1px solid var(--line); border-radius: 14px;
+    padding: 18px; }
+  .stat .n { font-size: 28px; font-weight: 800; color: var(--accent); }
+  .stat .l { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+  .demo { max-width: 1180px; margin: 32px auto 0; padding: 0 24px; }
+  .demo h2 { font-size: 24px; margin: 8px 0 14px; }
+  .demo .sub { color: var(--muted); font-size: 14px; margin: 0 0 16px; max-width: 760px; }
+  .video-wrap { background:#000; border:1px solid var(--line); border-radius: 16px;
+    overflow: hidden; }
+  .video-wrap video { width: 100%; height: auto; display:block; }
+  .demo .meta { color: var(--muted); font-size: 12px; margin-top: 10px; }
+
+  .how { max-width: 1180px; margin: 32px auto 0; padding: 0 24px; }
+  .how h2 { font-size: 22px; margin: 24px 0 12px; }
+  .pipeline { display:grid; grid-template-columns: repeat(5, 1fr); gap:10px; }
+  .step { background: var(--panel); border:1px solid var(--line); border-radius: 12px;
+    padding: 14px; font-size: 13px; }
+  .step .k { color: var(--accent2); font-weight:700; font-size:11px;
+    text-transform: uppercase; letter-spacing:1.5px; }
+  @media (max-width: 720px) { .pipeline { grid-template-columns: repeat(2, 1fr); } }
+
+  .units { max-width: 1180px; margin: 56px auto 80px; padding: 0 24px; }
+  .unit { margin-top: 56px; }
+  .unit-header { border-left: 4px solid var(--accent2); padding: 4px 0 4px 16px;
+    margin-bottom: 24px; }
+  .unit-eyebrow { color: var(--accent); font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 2px; }
+  .unit-header h2 { margin: 6px 0; font-size: 28px; }
+  .unit-cycle { color: var(--muted); font-size: 14px; }
+
+  .pages { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; }
+  @media (max-width: 880px) { .pages { grid-template-columns: 1fr; } }
+  .page { background: var(--panel); border:1px solid var(--line); border-radius: 16px;
+    overflow: hidden; display: flex; flex-direction: column; }
+  .page .img { background:#000; }
+  .page .img img { width: 100%; height: auto; display:block; cursor: zoom-in; }
+  .page .cap { padding: 12px 16px 16px; }
+  .page .tag { color: var(--accent2); font-weight:700; font-size:11px;
+    text-transform: uppercase; letter-spacing:1.5px; }
+  .page .ttl { margin: 4px 0 0; font-size: 15px; color: var(--ink); line-height:1.45; }
+
+  .lb { position: fixed; inset:0; background: rgba(0,0,0,.92);
+    display:none; align-items:center; justify-content:center; z-index: 100; padding: 24px; }
+  .lb.open { display:flex; }
+  .lb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .lb .close { position:absolute; top: 18px; right: 22px; color:#fff;
+    font-size: 28px; cursor:pointer; user-select:none; }
+
+  footer { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px;
+    color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<nav class="nav"><div class="nav-inner">
+  <span class="brand">AI Comic Book · c2c</span>
+  <a href="#demo-video">Demo video</a>
+  <a href="#how">How it works</a>
+  <a href="#unit-1-1">Unit 1.1 · Limits</a>
+  <a href="#unit-1-2">Unit 1.2 · Derivative</a>
+  <span style="flex:1"></span>
+  <span class="pill">Built for YC Startup School</span>
+</div></nav>
+
+<header class="hero">
+  <div class="eyebrow">YC Startup School · built by Andy</div>
+  <h1>Turn any curriculum into a <em>6-page comic book</em> — in one command.</h1>
+  <p class="lede">A single launchable agent: Claude writes the lesson plan and the 6-scene
+    storyboard, Nano Banana 2 draws the manga-style pages, and an autonomous visual-QA
+    subagent re-renders any page that fails consistency review. Output: a printable PDF
+    a teacher can hand out tomorrow morning.</p>
+  <div class="pill-row">
+    <span class="pill">Input: <strong>topic · markdown · textbook PDF</strong></span>
+    <span class="pill">Cast: <strong>Doraemon &amp; Nobita</strong> (configurable)</span>
+    <span class="pill">QA: <strong>vision subagent w/ retry</strong></span>
+    <span class="pill">Style anchor: <strong>rolling reference chain</strong></span>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="n">2</div><div class="l">Showcase units (AP Calc AB 1.1 &amp; 1.2)</div></div>
+    <div class="stat"><div class="n">12</div><div class="l">Generated comic pages</div></div>
+    <div class="stat"><div class="n">6</div><div class="l">Pages per lesson · Context→Defn→Theorem→Ex→Theorem→Ex</div></div>
+    <div class="stat"><div class="n">&lt;1m</div><div class="l">From CLI to printable PDF</div></div>
+  </div>
+</header>
+
+<section id="demo-video" class="demo">
+  <h2>Demo video — Lesson 1: Limits</h2>
+  <p class="sub">Full motion-comic of Unit 1.1 with narrated dialogue, hologram math overlays,
+    and panel-to-panel character consistency held by the rolling reference chain.</p>
+  <div class="video-wrap">
+    <video controls preload="metadata" playsinline
+      poster="samples/showcase/Unit_1.1_Limits_Pages/page1.png">
+      <source src="samples/showcase/demo/Doraemon_Lesson1_Limit_Demo.mp4" type="video/mp4">
+      Your browser does not support embedded video.
+      <a href="samples/showcase/demo/Doraemon_Lesson1_Limit_Demo.mp4">Download the demo (MP4)</a>.
+    </video>
+  </div>
+  <div class="meta">File: <code>samples/showcase/demo/Doraemon_Lesson1_Limit_Demo.mp4</code> · 145 MB ·
+    served locally from the project folder.</div>
+</section>
+
+<section id="how" class="how">
+  <h2>How the agent works</h2>
+  <div class="pipeline">
+    <div class="step"><div class="k">1 · Ingest</div>Topic, markdown outline, or textbook PDF (pdfplumber)</div>
+    <div class="step"><div class="k">2 · Lesson</div>Claude drafts essential questions, objectives, misconceptions</div>
+    <div class="step"><div class="k">3 · Storyboard</div>6-scene script with pedagogical beats &amp; dialogue</div>
+    <div class="step"><div class="k">4 · Illustrate</div>Nano Banana 2 pages with reference-image conditioning</div>
+    <div class="step"><div class="k">5 · QA + PDF</div>Vision QA subagent → re-render → compiled comic + appendix</div>
+  </div>
+</section>
+
+<main class="units">
+
+  <section id="unit-1-1" class="unit">
+    <header class="unit-header">
+      <div class="unit-eyebrow">AP Calculus AB · Unit 1.1</div>
+      <h2>Limits — “The Cookie Conundrum”</h2>
+      <div class="unit-cycle">Pedagogical cycle: <em>Curiosity → Definition → Visualization → Formal graph (hole) → Failure case (jump / DNE) → Tale of three points</em></div>
+    </header>
+    <div class="pages">
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.1_Limits_Pages/page1.png" alt="Unit 1.1 page 1 — The Cookie Conundrum (Curiosity)"></div><figcaption class="cap"><div class="tag">Page 1 · Curiosity</div><div class="ttl">Calculus Essentials: The Cookie Conundrum — half-step paradox introduces the limit intuition.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.1_Limits_Pages/page2.png" alt="Unit 1.1 page 2 — Defining the limit"></div><figcaption class="cap"><div class="tag">Page 2 · Definition</div><div class="ttl">“Where things are going, not where they are.” Formal definition of a limit.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.1_Limits_Pages/page3.png" alt="Unit 1.1 page 3 — Visualizing the limit"></div><figcaption class="cap"><div class="tag">Page 3 · Visualization</div><div class="ttl">Number-line walk toward x = 3 — 2.5, 2.9, 2.999 callouts show the approach behavior.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.1_Limits_Pages/page4.png" alt="Unit 1.1 page 4 — Formal graph and a missing point"></div><figcaption class="cap"><div class="tag">Page 4 · Theorem</div><div class="ttl">Linear graph with a hole at x = 3 — the limit can exist where the function value doesn't.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.1_Limits_Pages/page5.png" alt="Unit 1.1 page 5 — Where limits go wrong"></div><figcaption class="cap"><div class="tag">Page 5 · Failure case</div><div class="ttl">Jump discontinuity at x = 2 — left side → 1, right side → 4, so the overall limit DNE.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.1_Limits_Pages/page6.png" alt="Unit 1.1 page 6 — Tale of three points"></div><figcaption class="cap"><div class="tag">Page 6 · Synthesis</div><div class="ttl">Continuity vs. hole vs. jump — summary table tying limit, value, and continuity together.</div></figcaption></figure>
+    </div>
+  </section>
+
+  <section id="unit-1-2" class="unit">
+    <header class="unit-header">
+      <div class="unit-eyebrow">AP Calculus AB · Unit 1.2</div>
+      <h2>The Derivative — “The Speed-Limit Mystery”</h2>
+      <div class="unit-cycle">Pedagogical cycle: <em>Hook (average vs. instantaneous) → Definition → Secant → Tangent → Slope machine → Limit calculation → Real-life applications</em></div>
+    </header>
+    <div class="pages">
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.2_Derivative_Pages/page1.png" alt="Unit 1.2 page 1 — Bike ride hook"></div><figcaption class="cap"><div class="tag">Page 1 · Hook</div><div class="ttl">13 miles in 1 hour vs. a 15 mph speed limit — what was the speed at one instant?</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.2_Derivative_Pages/page2.png" alt="Unit 1.2 page 2 — Definition of derivative"></div><figcaption class="cap"><div class="tag">Page 2 · Definition</div><div class="ttl">Derivative = instantaneous rate of change = slope of the tangent line.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.2_Derivative_Pages/page3.png" alt="Unit 1.2 page 3 — Secant becomes tangent"></div><figcaption class="cap"><div class="tag">Page 3 · Secant → Tangent</div><div class="ttl">Shrink Δt → 0 and the secant slope merges into the tangent slope.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.2_Derivative_Pages/page4.png" alt="Unit 1.2 page 4 — From slope to derivative"></div><figcaption class="cap"><div class="tag">Page 4 · Slope machine</div><div class="ttl">Rise/run → limit form: f′(a) = lim<sub>h→0</sub> [f(a+h) − f(a)] / h.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.2_Derivative_Pages/page5.png" alt="Unit 1.2 page 5 — Limit calculation"></div><figcaption class="cap"><div class="tag">Page 5 · Worked example</div><div class="ttl">f(x) = 3x + 1 differentiated from first principles; preview of where derivatives DNE.</div></figcaption></figure>
+      <figure class="page"><div class="img"><img data-zoom src="samples/showcase/Unit_1.2_Derivative_Pages/page6.png" alt="Unit 1.2 page 6 — Real-life applications"></div><figcaption class="cap"><div class="tag">Page 6 · Applications</div><div class="ttl">Smooth motion (differentiable) · sharp corner (DNE) · maximum profit (P′(x)=0).</div></figcaption></figure>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Built by Andy · xw2871@nyu.edu · powered by Claude + Google Nano Banana 2.
+  Showcase: AP Calculus AB Units 1.1 (Limits) and 1.2 (Derivative), with the full
+  Lesson&nbsp;1 motion-comic demo video.
+</footer>
+
+<div class="lb" id="lb"><span class="close" id="lbClose">×</span><img id="lbImg" alt=""></div>
+<script>
+  const lb = document.getElementById('lb'), lbImg = document.getElementById('lbImg');
+  document.querySelectorAll('img[data-zoom]').forEach(im => {
+    im.addEventListener('click', () => { lbImg.src = im.src; lbImg.alt = im.alt; lb.classList.add('open'); });
+  });
+  document.getElementById('lbClose').addEventListener('click', () => lb.classList.remove('open'));
+  lb.addEventListener('click', e => { if (e.target === lb) lb.classList.remove('open'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+</script>
+
+</body>
+</html>
