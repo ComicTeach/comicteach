@@ -11,3 +11,4 @@ dist/
 outputs/runs/
 .pytest_cache/
 .ruff_cache/
+samples/showcase/demo/*.mp4
